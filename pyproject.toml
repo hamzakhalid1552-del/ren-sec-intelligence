@@ -3,7 +3,6 @@ name = "ren-sec-intelligence"
 version = "0.1.0"
 description = "Local-first agentic engine for longitudinal SEC 10-K Risk Factor analysis"
 requires-python = ">=3.11"
-readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "ahsan-a11y" }]
 
