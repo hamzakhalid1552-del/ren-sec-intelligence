@@ -80,6 +80,9 @@ def _build_orch(
     retrieval = MagicMock()
     retrieval.store.upsert.return_value = 1
 
+    selector = MagicMock()
+    selector.select.return_value = _chunks()
+
     structurer = MagicMock()
     if risks_per_call is None:
         # Default: one risk per call, named after the call index.
@@ -101,6 +104,7 @@ def _build_orch(
     orch = Orchestrator(
         edgar=edgar,
         retrieval=retrieval,
+        selector=selector,
         structurer=structurer,
         auditor=auditor,
         analyst=analyst,
@@ -121,9 +125,9 @@ def _build_orch(
     orch_mod.chunk_section = lambda *a, **kw: _chunks()  # type: ignore[assignment]
 
     mocks = {
-        "edgar": edgar, "retrieval": retrieval, "structurer": structurer,
-        "auditor": auditor, "analyst": analyst, "_module": orch_mod,
-        "_orig": monkeypatched,
+        "edgar": edgar, "retrieval": retrieval, "selector": selector,
+        "structurer": structurer, "auditor": auditor, "analyst": analyst,
+        "_module": orch_mod, "_orig": monkeypatched,
     }
     return orch, mocks
 
@@ -142,7 +146,7 @@ def test_happy_path_emits_each_state_in_order():
         state = orch.run("X", years_back=2, on_event=lambda s: seen.append(s.status))
         assert state.status == "done"
         # Status sequence must include each FSM stage at least once, in order.
-        wanted = ["fetching", "extracting", "indexing", "structuring", "auditing", "analyzing", "done"]
+        wanted = ["fetching", "extracting", "indexing", "selecting", "structuring", "auditing", "analyzing", "done"]
         for w in wanted:
             assert w in seen, f"missing status {w!r} in {seen}"
         # 'done' is the last status emitted.

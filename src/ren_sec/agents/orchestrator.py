@@ -14,7 +14,10 @@ States:
     INDEXING       (chunker → embeddings → Chroma upsert)
        │
        ▼
-    STRUCTURING ───┐  (LLM produces a list[Risk])
+    SELECTING      (theme-driven retrieval picks ~20 informative chunks)
+       │
+       ▼
+    STRUCTURING ───┐  (LLM produces a list[Risk] over selected chunks)
        │           │
        ▼           │ retry ≤ max_audit_retries
     AUDITING       │  (source-grounding verification)
@@ -50,6 +53,7 @@ from ren_sec.ingest.chunker import Chunk, chunk_section
 from ren_sec.ingest.edgar import EdgarClient, FilingRef
 from ren_sec.ingest.extractor import extract_item_1a
 from ren_sec.retrieval.pipeline import RetrievalPipeline
+from ren_sec.retrieval.selector import ThemeSelector
 
 log = logging.getLogger(__name__)
 
@@ -63,19 +67,23 @@ class Orchestrator:
         self,
         edgar: EdgarClient | None = None,
         retrieval: RetrievalPipeline | None = None,
+        selector: ThemeSelector | None = None,
         structurer: Structurer | None = None,
         auditor: Auditor | None = None,
         analyst: Analyst | None = None,
         max_audit_retries: int = 2,
+        top_k_per_theme: int = 3,
     ) -> None:
         # Each component is constructed lazily so tests can inject doubles
         # without paying for model loads.
         self._edgar = edgar or EdgarClient()
         self._retrieval = retrieval or RetrievalPipeline()
+        self._selector = selector or ThemeSelector(self._retrieval)
         self._structurer = structurer or Structurer()
         self._auditor = auditor or Auditor()
         self._analyst = analyst or Analyst()
         self._max_audit_retries = max_audit_retries
+        self._top_k_per_theme = top_k_per_theme
 
     def run(
         self,
@@ -140,7 +148,25 @@ class Orchestrator:
             )
             self._retrieval.store.upsert(chunks)
 
-        risks = self._structure_with_audit(state, filing, chunks, extracted.text, emit)
+        with _step(
+            state,
+            "selecting",
+            f"FY{filing.fiscal_year} themed chunks (top {self._top_k_per_theme}/theme)",
+            emit,
+        ):
+            selected = self._selector.select(
+                ticker=filing.ticker,
+                fiscal_year=filing.fiscal_year,
+                top_k_per_theme=self._top_k_per_theme,
+            )
+            log.info(
+                "FY%d: selected %d unique chunks from %d total",
+                filing.fiscal_year,
+                len(selected),
+                len(chunks),
+            )
+
+        risks = self._structure_with_audit(state, filing, selected, extracted.text, emit)
         state.risks_by_year[filing.fiscal_year] = risks
 
     def _structure_with_audit(

@@ -117,6 +117,7 @@ class JobState(BaseModel):
         "fetching",
         "extracting",
         "indexing",
+        "selecting",
         "structuring",
         "auditing",
         "analyzing",
