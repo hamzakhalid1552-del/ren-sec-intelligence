@@ -45,6 +45,7 @@ class RetrievalPipeline:
         *,
         ticker: str | None = None,
         fiscal_year: int | None = None,
+        filing_type: str | None = None,
         section: str | None = None,
         candidate_k: int = 20,
         top_k: int = 5,
@@ -54,6 +55,7 @@ class RetrievalPipeline:
             query,
             ticker=ticker,
             fiscal_year=fiscal_year,
+            filing_type=filing_type,
             section=section,
             top_k=candidate_k,
         )

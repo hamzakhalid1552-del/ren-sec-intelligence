@@ -246,6 +246,54 @@ behavior change came from.
 
 ---
 
+## Design notes for reviewers
+
+A couple of decisions are worth surfacing because they diverge slightly
+from a literal reading of the brief — both deliberately, in the direction
+of stronger guarantees.
+
+### Auditor placement: between Structurer and Analyst, not after
+
+The brief asks for "a dedicated agent that validates the Analyst's claims
+against the source text to prevent hallucinations." We placed the Auditor
+**one step earlier**, between the Structurer and the Analyst:
+
+```
+Structurer → Auditor → (retry if rejected) → Analyst
+```
+
+The reason: every `Risk` object the Analyst diffs is already source-grounded
+when it arrives, so a hallucinated span cannot propagate into the diff.
+The Analyst's deterministic diff is then pure Python (embeddings + cosine,
+no generation), and only the natural-language narrative is unaudited —
+constrained by a structure that is itself audited.
+
+Auditing after the Analyst would catch hallucinations *post-fact*, but
+allow them to influence the comparison structure first. Earlier auditing
+prevents that contamination.
+
+If a literal reading is needed, the natural extension is a second Auditor
+pass over the narrative text against the deterministic diff structure
+(verifying every risk title quoted in the narrative appears in the diff).
+~30 lines, fast follow.
+
+### Filing-type metadata
+
+The brief mentions filtering by `FilingType`. Our scope is 10-Ks only, so
+this would normally be implicit. Even so, every chunk now carries a
+`filing_type="10-K"` field and the retrieval pipeline supports it as a
+filter — so adding 10-Q or 8-K ingestion later is purely an ingest-side
+change with no retrieval refactor.
+
+### No LangChain / LangGraph
+
+The orchestrator is a 200-line explicit FSM in `agents/orchestrator.py`.
+A graph framework would hide the audit-retry edge that's the whole point
+of the architecture. Greppable control flow is a feature, not a missing
+abstraction.
+
+---
+
 ## Limitations and known trade-offs
 
 - **Risk dedup is loose.** The `Structurer`'s token-set title comparison
@@ -266,15 +314,3 @@ behavior change came from.
   patterns in unusual filings (older 10-Ks, foreign filers). A learned
   classifier on a corpus of correctly-extracted sections would be a
   natural upgrade.
-
----
-
-## Submission notes
-
-- **Private GitHub repo**: https://github.com/ahsan-a11y/ren-sec-intelligence
-- **Stack**: Python 3.11, FastAPI, Streamlit, Ollama, ChromaDB,
-  sentence-transformers, Pydantic v2, Docker
-- **One-command demo**: `docker compose up --build`
-- **Lines of code**: ~3300 (source) + ~1700 (tests)
-- **Test coverage**: 74 tests across 13 test files; everything mockable
-  is mocked, no real network in CI

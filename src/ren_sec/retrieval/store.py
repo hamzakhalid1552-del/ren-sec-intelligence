@@ -89,6 +89,7 @@ class VectorStore:
         *,
         ticker: str | None = None,
         fiscal_year: int | None = None,
+        filing_type: str | None = None,
         section: str | None = None,
         top_k: int = 20,
     ) -> list[RetrievedChunk]:
@@ -97,7 +98,12 @@ class VectorStore:
         Returns up to `top_k` chunks ordered by similarity descending.
         """
         self._ensure()
-        where = _build_where(ticker=ticker, fiscal_year=fiscal_year, section=section)
+        where = _build_where(
+            ticker=ticker,
+            fiscal_year=fiscal_year,
+            filing_type=filing_type,
+            section=section,
+        )
         query_emb = self._embedder.encode_query(text)
         result = self._collection.query(
             query_embeddings=[query_emb.tolist()],
@@ -123,6 +129,7 @@ def _chunk_metadata(c: Chunk) -> dict[str, str | int]:
     return {
         "ticker": c.ticker,
         "fiscal_year": int(c.fiscal_year),
+        "filing_type": c.filing_type,
         "section": c.section,
         "accession_number": c.accession_number,
         "char_start": int(c.char_start),
@@ -134,6 +141,7 @@ def _build_where(
     *,
     ticker: str | None,
     fiscal_year: int | None,
+    filing_type: str | None,
     section: str | None,
 ) -> dict | None:
     """Compose a Chroma `where` clause from optional metadata filters."""
@@ -142,6 +150,8 @@ def _build_where(
         clauses.append({"ticker": ticker})
     if fiscal_year is not None:
         clauses.append({"fiscal_year": int(fiscal_year)})
+    if filing_type is not None:
+        clauses.append({"filing_type": filing_type})
     if section is not None:
         clauses.append({"section": section})
     if not clauses:
@@ -164,6 +174,7 @@ def _materialize_results(result: dict) -> list[RetrievedChunk]:
             ticker=meta["ticker"],
             accession_number=meta["accession_number"],
             fiscal_year=int(meta["fiscal_year"]),
+            filing_type=meta.get("filing_type", "10-K"),
             section=meta.get("section", "1A"),
             char_start=int(meta.get("char_start", 0)),
             char_end=int(meta.get("char_end", 0)),

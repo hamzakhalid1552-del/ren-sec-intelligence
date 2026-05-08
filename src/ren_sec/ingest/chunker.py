@@ -35,7 +35,8 @@ class Chunk(BaseModel):
     ticker: str
     accession_number: str
     fiscal_year: int
-    section: str = Field(default="1A", description="10-K section, e.g. '1A'")
+    filing_type: str = Field(default="10-K", description="SEC form type, e.g. '10-K'")
+    section: str = Field(default="1A", description="Section within the filing, e.g. '1A'")
     char_start: int
     char_end: int
     text: str
@@ -58,14 +59,15 @@ def chunk_section(
     ticker: str,
     accession_number: str,
     fiscal_year: int,
+    filing_type: str = "10-K",
     section: str = "1A",
 ) -> list[Chunk]:
     """Split a cleaned section into traceable chunks.
 
     Args:
         text: cleaned section body (e.g. output of `extract_item_1a().text`).
-        ticker, accession_number, fiscal_year, section: metadata stamped on
-            every chunk so the store can filter by them.
+        ticker, accession_number, fiscal_year, filing_type, section: metadata
+            stamped on every chunk so the store can filter by them.
     """
     paragraphs = _split_paragraphs(text)
     grouped = _group_paragraphs(paragraphs)
@@ -81,6 +83,7 @@ def chunk_section(
                 ticker=ticker,
                 accession_number=accession_number,
                 fiscal_year=fiscal_year,
+                filing_type=filing_type,
                 section=section,
                 char_start=piece.start,
                 char_end=piece.end,

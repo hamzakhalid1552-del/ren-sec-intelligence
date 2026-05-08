@@ -116,6 +116,21 @@ def test_metadata_filter_isolates_fiscal_year(store):
     assert all(r.chunk.fiscal_year == 2024 for r in results)
 
 
+def test_metadata_filter_isolates_filing_type(store):
+    base = dict(ticker="AAPL", fiscal_year=2024, accession="acc-x", text="some risk text")
+    store.upsert([
+        _make_chunk(idx=0, **base),
+        # Manually swap in a different filing_type by modifying the model post-construct.
+    ])
+    other = _make_chunk(idx=1, **base)
+    other.filing_type = "10-Q"
+    store.upsert([other])
+
+    only_10k = store.query("risk", ticker="AAPL", filing_type="10-K", top_k=10)
+    assert only_10k
+    assert all(r.chunk.filing_type == "10-K" for r in only_10k)
+
+
 def test_query_returns_at_most_top_k(store):
     chunks = [
         _make_chunk(
