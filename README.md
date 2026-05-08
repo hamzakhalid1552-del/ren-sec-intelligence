@@ -109,6 +109,26 @@ THEME_QUERIES = {
 | Auditing | 0.02 s | **0/70 rejected** |
 | **Total post-index** | **~7.6 min/filing** | |
 
+**Full two-year eval on NVDA (data/evals/nvda_eval.json, captured run in data/evals/nvda_run.txt):**
+
+| | FY2026 | FY2025 |
+|---|---|---|
+| Grounded risks | **125** | **102** |
+| Audit verdict | ACCEPT (125/125) | ACCEPT (102/102) |
+| Audit retries | **0** | **0** |
+| Top categories | financial 29, operational 22, supply_chain 22 | supply_chain 20, operational 15, financial 15 |
+
+Evolution FY2026 vs FY2025: **60 added · 37 removed · 57 reworded · 8 unchanged**.
+
+> *"NVIDIA's risk disclosure has expanded significantly, with the addition
+> of 60 new risks primarily related to operational and geopolitical
+> factors. These include business disruptions from various sources,
+> cybersecurity threats, and supply chain constraints. The company has
+> also reworded 57 existing risks, often simplifying or clarifying their
+> language, while removing 37 risks that were previously disclosed."*
+
+The run also exercised both defensive paths: one malformed draft (`title='Terrorism'`, source_span 9 chars) was logged + dropped without halting the batch, and one LLM-invented category (`reputation`, not in the closed enum) was rejected by Pydantic and corrected on the repair retry. Total wall clock: 23.6 minutes for both fiscal years cold-cache.
+
 ---
 
 ## SEC data "noise" strategy

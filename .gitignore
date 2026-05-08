@@ -11,10 +11,13 @@ CLAUDE.md
 .claude/
 
 # Project data (filings cache, vector store)
-data/
+# Use data/* (not data/) so the exceptions below can re-include subdirs.
+data/*
 chroma/
 *.sqlite
 *.sqlite3
+# Exception: eval artifacts are committed for the submission write-up
+!data/evals/
 
 # Python
 __pycache__/

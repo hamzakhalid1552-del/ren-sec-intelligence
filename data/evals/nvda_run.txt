@@ -1,0 +1,70 @@
+NVDA full-pipeline eval — captured stdout
+==========================================
+
+[eval] NVDA, last 2 fiscal years
+[eval] this will take ~7-15 minutes — first run downloads the filings
+[   0.1s] fetching     resolving last 2 10-K filings
+[   1.0s] fetching     FY2026 primary document
+[   1.1s] extracting   FY2026 Item 1A
+[   1.3s] indexing     FY2026 chunks → Chroma
+[  16.5s] selecting    FY2026 themed chunks (top 3/theme)
+[  29.6s] structuring  FY2026 (attempt 1)
+   - Defensive drop: malformed risk draft (title='Terrorism', source_span='terrorism' < 15 chars)
+   - LLM repair retry: model invented category='reputation', schema rejected, repair produced valid output
+[ 748.4s] auditing     FY2026
+[ 748.4s] fetching     FY2025 primary document
+[ 749.4s] extracting   FY2025 Item 1A
+[ 749.8s] indexing     FY2025 chunks → Chroma
+[ 761.6s] selecting    FY2025 themed chunks (top 3/theme)
+[ 771.4s] structuring  FY2025 (attempt 1)
+[1371.0s] auditing     FY2025
+[1371.1s] analyzing    year-over-year risk evolution
+[1413.3s] done         completed
+
+Total: 1413.3s (23.6 min) end-to-end for 2 fiscal years cold-cache.
+
+=== summary ===
+job_id:      2a7ddc22cb2c
+ticker:      NVDA
+status:      done
+audit retries used: 0    ← every kept risk was source-grounded first try
+
+FY2026: 125 grounded risks
+  audit: ACCEPT — All 125 risks verified against source text
+  financial      29
+  operational    22
+  supply_chain   22
+  cybersecurity  12
+  geopolitical   11
+  macro          10
+  regulatory     8
+  legal          5
+  climate        4
+  technology     2
+
+FY2025: 102 grounded risks
+  audit: ACCEPT — All 102 risks verified against source text
+  supply_chain   20
+  operational    15
+  financial      15
+  cybersecurity  10
+  macro          10
+  regulatory     9
+  geopolitical   8
+  climate        6
+  legal          6
+  technology     3
+
+=== evolution ===
+
+FY2026 vs FY2025: added=60 removed=37 reworded=57 unchanged=8
+
+narrative:
+  NVIDIA's risk disclosure has expanded significantly, with the addition
+  of 60 new risks primarily related to operational and geopolitical
+  factors. These include business disruptions from various sources,
+  cybersecurity threats, and supply chain constraints. The company has
+  also reworded 57 existing risks, often simplifying or clarifying their
+  language, while removing 37 risks that were previously disclosed.
+
+[eval] full JSON dumped to data/evals/nvda_eval.json
