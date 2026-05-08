@@ -1,0 +1,105 @@
+# One-command demo: `docker compose up --build`.
+#
+# Architecture:
+#   ollama        -> persistent local LLM runtime (port 11434)
+#   ollama-pull   -> one-shot init container that pulls the model on first start
+#   app           -> FastAPI service (port 8000)
+#   ui            -> Streamlit interface (port 8501)
+#
+# `app` and `ui` share an image — only the start command differs. Sentence-
+# transformers model weights are persisted in the `hf_cache` volume so a
+# `compose down` does not force a multi-hundred-MB redownload.
+
+name: ren-sec-intelligence
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # First-run init container: pulls the model and exits. The `app` service
+  # does not start until this completes successfully.
+  ollama-pull:
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if ollama list | grep -q llama3.1:8b-instruct-q4_K_M; then
+          echo "Model already present.";
+        else
+          echo "Pulling llama3.1:8b-instruct-q4_K_M (~5 GB, first run only)";
+          ollama pull llama3.1:8b-instruct-q4_K_M;
+        fi
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: llama3.1:8b-instruct-q4_K_M
+      SEC_USER_AGENT: "ReN SEC Intelligence Engine ahsunkhaled10@gmail.com"
+      CHROMA_PERSIST_DIR: /app/data/chroma
+      FILINGS_CACHE_DIR: /app/data/filings
+    volumes:
+      - app_data:/app/data
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "8000:8000"
+    command:
+      - uvicorn
+      - ren_sec.api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  ui:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      REN_API_URL: http://app:8000
+    ports:
+      - "8501:8501"
+    command:
+      - streamlit
+      - run
+      - src/ren_sec/ui/streamlit_app.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+
+volumes:
+  ollama_data:
+  app_data:
+  hf_cache:

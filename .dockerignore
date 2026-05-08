@@ -1,0 +1,16 @@
+.venv
+.git
+.gitignore
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+data
+chroma
+*.pdf
+.DS_Store
+.env
+CLAUDE.md
+.claude
+README.md
