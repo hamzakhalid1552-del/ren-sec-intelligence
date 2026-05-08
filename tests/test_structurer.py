@@ -110,3 +110,38 @@ def test_structurer_handles_empty_chunks_response():
 
     risks = structurer.structure_filing([_chunk("intro", 0), _chunk("nothing", 1)])
     assert risks == []
+
+
+def test_structurer_drops_drafts_with_invalid_source_span():
+    """A single malformed draft must not crash the whole batch.
+
+    Regression test for the bug that killed a 13-minute NVDA eval at the
+    final dedup step because the LLM returned a 19-char source_span on
+    chunk 26 of 26. Behavior we want: log a warning, drop that risk,
+    keep everything else.
+    """
+    responses = [
+        {
+            "risks": [
+                {
+                    "category": "operational",
+                    "title": "Good risk with valid span",
+                    "description": "Long enough description for validation.",
+                    "source_span": "this span is plenty long enough to validate",
+                },
+                {
+                    "category": "supply_chain",
+                    "title": "Bad risk with too-short span",
+                    "description": "Long enough description for validation.",
+                    "source_span": "tiny",  # under any reasonable min_length
+                },
+            ]
+        }
+    ]
+    llm = OllamaJSONClient(client=_StubOllama(responses))
+    structurer = Structurer(llm=llm)
+
+    risks = structurer.structure_filing([_chunk("a", 0)])
+    titles = [r.title for r in risks]
+    assert "Good risk with valid span" in titles
+    assert "Bad risk with too-short span" not in titles

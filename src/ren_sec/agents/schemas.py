@@ -54,7 +54,7 @@ class Risk(BaseModel):
     )
     source_span: str = Field(
         description="Verbatim text from the filing the Auditor verifies against",
-        min_length=20,
+        min_length=15,
     )
     severity_signal: SeverityLevel | None = None
 

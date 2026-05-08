@@ -87,7 +87,13 @@ class Structurer:
 
 
 def _dedupe_and_assign_ids(drafts: list[tuple[Chunk, _RiskDraft]]) -> list[Risk]:
-    """Merge near-duplicate titles, keep the longer description, then assign ids."""
+    """Merge near-duplicate titles, keep the longer description, then assign ids.
+
+    Drafts whose final Risk fails Pydantic validation (e.g. a too-short
+    `source_span`) are skipped with a warning rather than crashing the whole
+    batch. A single LLM hiccup at chunk 26 of 26 should not throw away
+    structurally-sound results from the other 25 chunks.
+    """
     kept: list[tuple[Chunk, _RiskDraft]] = []
     for chunk, draft in drafts:
         merged = False
@@ -101,14 +107,23 @@ def _dedupe_and_assign_ids(drafts: list[tuple[Chunk, _RiskDraft]]) -> list[Risk]
         if not merged:
             kept.append((chunk, draft))
 
-    return [
-        Risk(
-            risk_id=uuid4().hex[:12],
-            category=draft.category,
-            title=draft.title.strip().rstrip("."),
-            description=draft.description.strip(),
-            source_span=draft.source_span.strip(),
-            severity_signal=draft.severity_signal,
-        )
-        for _, draft in kept
-    ]
+    out: list[Risk] = []
+    for _, draft in kept:
+        try:
+            out.append(
+                Risk(
+                    risk_id=uuid4().hex[:12],
+                    category=draft.category,
+                    title=draft.title.strip().rstrip("."),
+                    description=draft.description.strip(),
+                    source_span=draft.source_span.strip(),
+                    severity_signal=draft.severity_signal,
+                )
+            )
+        except Exception as e:  # noqa: BLE001 — Pydantic ValidationError or otherwise
+            log.warning(
+                "Dropping malformed risk draft (title=%r): %s",
+                draft.title[:80],
+                e,
+            )
+    return out
